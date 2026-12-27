@@ -14,5 +14,5 @@
   "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   // Neon Postgres 연결(Hyperdrive). 연결 문자열은 Cloudflare에만 있고 여기에는 ID만 둔다
-  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "HYPERDRIVE_ID" }]
+  "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "5d6fc21bcf034b38a92f6a492e4f1a44" }]
 }

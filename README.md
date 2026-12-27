@@ -11,5 +11,5 @@
 
 ## 배포 전에 한 번만 할 일
 
-1. `wrangler.jsonc`의 `HYPERDRIVE_ID`를 실제 Hyperdrive ID로 바꾼다. 테이블은 첫 접속 때 자동으로 만들어진다.
+1. Neon `roulette` 프로젝트를 Hyperdrive에 등록하고 ID를 `wrangler.jsonc`에 넣는다(완료). 테이블은 첫 접속 때 자동으로 만들어진다.
 2. Cloudflare 대시보드 roulette → 설정 → 변수 및 비밀에 비밀값 `STAFF_PIN`(6자 이상)을 넣는다. 없으면 보기만 된다.
