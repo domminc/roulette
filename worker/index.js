@@ -92,7 +92,8 @@ export class Room extends DurableObject {
   async auth(ws, m) {
     const pin = String(this.env.STAFF_PIN || '').trim(), a = ws.deserializeAttachment(), key = 'f:' + a.ip;
     const out = (ok, text, token) => this.send(ws, { t: 'auth', ok, text, token, saved: !!m.token });
-    if (pin.length < 6) return out(false, '서버에 직원 비밀번호가 아직 설정되지 않았습니다.');
+    if (!pin) return out(false, '서버에 직원 비밀번호(STAFF_PIN)가 등록되지 않았습니다.');
+    if (pin.length < 6) return out(false, '등록된 직원 비밀번호가 6자보다 짧습니다. 6자 이상으로 바꿔 주세요.');
     const f = (await this.ctx.storage.get(key)) || { n: 0, at: 0 }, now = Date.now();
     if (now - f.at > LOCK_MS) f.n = 0;
     if (f.n >= TRIES) return out(false, '여러 번 틀렸습니다. 10분 뒤에 다시 시도하세요.');
