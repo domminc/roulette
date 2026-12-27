@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>점심 돌림판</title>
+<meta name="claude:search" content="점심 메뉴를 정하는 돌림판(룰렛). 식당 상호를 최대 20개까지 등록해 저장하고, 가운데 버튼을 눌러 한 곳을 무작위로 뽑는다. 상호는 삭제하고 되돌릴 수 있다. 블루·퍼플 그라디언트 위에 큰 원판이 있고 옆에 식당 목록 카드가 있다. Lunch roulette, spinning wheel, random restaurant picker.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+/* MAI Design System v1.0: 01 Primitive(사용분) · 02 Theme · 03 Scale · 05 Motion */
+:root{color-scheme:light dark;
+--n0:#fff;--n900:#222425;--n950:#101215;--brand100:#edf6ff;--brand200:#d2e7ff;--brand700:#2168b8;--brand800:#205590;--accent300:#ddc6fd;--accent700:#824ad2;--warning400:#f8ac48;
+--canvas:light-dark(#fff,#101215);--surface:light-dark(#fff,#222425);--fill-disabled:light-dark(#e3e5ea,#515459);
+--border:light-dark(#ccd0d4,#515459);--border-strong:#85898e;
+--text:light-dark(#222425,#f8f9fc);--text2:light-dark(#6e7074,#b5bac1);--text-off:light-dark(#9fa3aa,#676f79);--on-fill:light-dark(#fff,#222425);
+--focus:light-dark(#2c80e0,#8ebeff);--fill:light-dark(#2168b8,#8ebeff);--fill-soft:light-dark(#edf6ff,#1a395b);--text-brand:light-dark(#2168b8,#8ebeff);
+--text-danger:light-dark(#cc2b30,#fea2a5);--border-danger:#e04449;
+--e2:0 1px 2px #1012150d,0 6px 16px #10121514;--e3:0 2px 4px #1012150f,0 14px 32px #1012151a;
+--ease:cubic-bezier(.32,.72,0,1);--fast:.16s}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--canvas);color:var(--text);font:400 17px/1.5 "Pretendard Variable",Pretendard,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;letter-spacing:-.005em;overflow-x:clip;word-break:keep-all}
+.bar{height:64px;border-bottom:1px solid var(--border);display:flex;align-items:center;padding:0 max(24px,calc((100vw - 1200px)/2))}
+h1{font-size:24px;line-height:1.28;letter-spacing:-.014em;font-weight:600;margin:0}
+main{max-width:1248px;margin:auto;padding:24px;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:24px;align-items:start}
+.play{overflow:clip;border-radius:28px;padding:24px 24px 40px;display:grid;justify-items:center;gap:40px;background:linear-gradient(145deg,#2168b8 0%,#824ad2 48%,#101215 100%)}
+/* glass/regular: 틴트 60% + 블러 30 + 1px 림 + 섀도우 2겹 */
+#result{margin:0;width:min(100%,480px);min-height:104px;padding:16px 20px;border-radius:14px;display:grid;align-content:center;text-align:center;background:#fff9;backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);box-shadow:inset 0 1px 0 #ffffff38,0 1px 2px #1012150d,0 12px 32px #1012151f;color:var(--n900)}
+#result strong{display:block;font-size:34px;line-height:1.18;letter-spacing:-.021em;font-weight:700;overflow-wrap:anywhere}
+/* 원판 크기는 등록 개수와 무관하게 항상 같다 */
+.dish{position:relative;width:min(100%,520px);aspect-ratio:1;border-radius:50%;background:var(--n0);padding:4%;box-shadow:0 4px 8px #10121533,0 28px 60px #10121573}
+.rim{position:absolute;inset:0;width:100%;height:100%;fill:var(--accent300)}
+.disc{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden}
+#wheel{display:block;width:100%;height:100%}
+#wheel text{font-weight:600;letter-spacing:-.01em;dominant-baseline:central;text-anchor:end}
+#wheel g{transition:opacity .36s var(--ease)}#wheel.done g:not(.hit){opacity:.28}
+.pin{position:absolute;left:50%;top:-6%;width:9%;transform:translateX(-50%);z-index:2;pointer-events:none;overflow:visible;filter:drop-shadow(0 2px 4px #10121566)}
+#spin{position:absolute;inset:0;margin:auto;width:25%;height:25%;border-radius:50%;border:0;background:var(--brand700);color:var(--n0);box-shadow:0 0 0 6px var(--n0),0 6px 20px 6px #10121540;font:inherit;font-weight:700;font-size:clamp(17px,2vw,24px);line-height:1.2;letter-spacing:-.014em;cursor:pointer;z-index:3}
+#spin:hover:enabled,#spin:active:enabled{opacity:1;background:var(--brand800)}
+#spin:disabled{background:#e3e5ea;color:#6e7074;cursor:not-allowed}
+button{font-family:inherit;transition:opacity var(--fast) var(--ease),transform var(--fast) var(--ease),background var(--fast) var(--ease)}
+button:hover:enabled{opacity:.92}button:active:enabled{opacity:.88;transform:scale(.98)}
+.list{background:var(--surface);border-radius:14px;padding:20px;box-shadow:var(--e2)}
+@media(prefers-color-scheme:dark){.list{box-shadow:none}}
+.list header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+h2{font-size:20px;line-height:1.35;letter-spacing:-.01em;margin:0;font-weight:600}
+#count{padding:4px 12px;border-radius:999px;background:var(--fill-soft);color:var(--text-brand);font-size:13px;line-height:1.4;font-weight:600;font-variant-numeric:tabular-nums}
+label{display:block;font-size:13px;line-height:1.4;font-weight:600;color:var(--text2);margin-bottom:4px}
+form{display:flex;gap:8px}
+input{flex:1;height:48px;padding:0 12px;border:1px solid var(--border-strong);border-radius:14px;background:var(--surface);color:var(--text);font:inherit;transition:border-color var(--fast) var(--ease)}
+input::placeholder{color:var(--text2);opacity:1}
+input:focus{outline:2px solid var(--focus);outline-offset:-1px;border-color:var(--focus)}
+.bad input{border-color:var(--border-danger)}
+#add{height:48px;padding:0 20px;border:0;border-radius:14px;background:var(--fill);color:var(--on-fill);font-size:17px;font-weight:600;cursor:pointer;white-space:nowrap}
+#add:disabled,input:disabled{background:var(--fill-disabled);color:var(--text2);border-color:transparent;cursor:not-allowed}
+#msg{min-height:44px;margin:4px 0 8px;display:flex;align-items:center;gap:4px;font-size:13px;line-height:1.4;color:var(--text2)}
+.bad #msg{color:var(--text-danger)}
+svg.i{flex:none;width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+#warn{display:none}.bad #warn{display:block}
+#undo,#go{border:0;font-weight:600;cursor:pointer;color:var(--text-brand)}
+#undo{background:none;font-size:13px;min-height:44px;padding:0 8px;white-space:nowrap}
+.empty{display:grid;justify-items:center;text-align:center;padding:24px 12px 32px;gap:16px}
+.empty div{width:72px;height:72px;border-radius:50%;background:var(--fill-soft);color:var(--text-brand);display:grid;place-items:center}
+.empty svg{width:28px;height:28px}
+.empty p{margin:0;font-size:15px;line-height:1.46;color:var(--text2)}
+.empty h3{margin:0 0 4px;font-size:20px;line-height:1.35;font-weight:600;letter-spacing:-.01em;color:var(--text)}
+#go{height:44px;padding:0 16px;border-radius:10px;background:var(--fill-soft);font-size:15px}
+ul{list-style:none;margin:0 -8px 0 0;padding:0 8px 0 0;max-height:512px;overflow-y:auto;scrollbar-width:thin}
+li{display:flex;align-items:center;gap:12px;min-height:64px;position:relative}
+li+li::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--border)}
+li i{flex:none;width:40px;height:40px;border-radius:50%;box-shadow:inset 0 0 0 1px #8ebeff;display:grid;place-items:center;font-weight:600;font-size:15px;line-height:1;font-style:normal}
+li span{flex:1;font-size:17px;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
+li small{display:flex;align-items:center;gap:4px;font-size:13px;font-weight:400;color:var(--text-brand)}
+li small svg{width:16px;height:16px}
+li button{flex:none;width:44px;height:44px;border:0;background:none;color:var(--text2);cursor:pointer;border-radius:10px;display:grid;place-items:center}
+li button:hover:enabled{background:var(--fill-soft);color:var(--text-brand)}li button:disabled{color:var(--text-off);cursor:not-allowed}
+#store{margin:16px 0 0;font-size:13px;line-height:1.4;color:var(--text2)}
+button:focus-visible{outline:2px solid var(--focus);outline-offset:4px}
+#spin:focus-visible{outline-color:var(--brand700);outline-offset:8px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:16px}.bar{height:56px;padding:0 16px}h1{font-size:20px}.play{padding:16px 16px 32px;gap:32px}#result{min-height:92px}#result strong{font-size:28px}ul{max-height:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header class="bar"><h1>점심 돌림판</h1></header>
+<main>
+<section class="play" aria-label="돌림판">
+<p id="result" role="status">식당 목록을 불러오는 중입니다</p>
+<div class="dish">
+<svg class="rim" id="rim" viewBox="-200 -200 400 400" aria-hidden="true"></svg>
+<svg class="pin" viewBox="0 0 48 56" aria-hidden="true"><path d="M8 3h32a6 6 0 0 1 5 9L28 50a5 5 0 0 1-8 0L3 12a6 6 0 0 1 5-9z" fill="#f8ac48" stroke="#fff" stroke-width="4" stroke-linejoin="round"/></svg>
+<div class="disc"><svg id="wheel" viewBox="-200 -200 400 400" role="img" aria-label="식당 돌림판"></svg></div>
+<button id="spin" type="button" disabled>돌리기</button>
+</div>
+</section>
+<section class="list" id="panel" aria-label="식당 목록">
+<header><h2>식당 목록</h2><span id="count">0 / 20</span></header>
+<label for="name">상호</label>
+<form id="form"><input id="name" placeholder="상호 입력" autocomplete="off" enterkeyhint="done" aria-describedby="note" disabled><button id="add" disabled>추가</button></form>
+<div id="msg" role="status"><svg class="i" id="warn" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3 2.5 16.5h15zM10 8.5v3.5M10 14.3v.1"/></svg><span id="note"></span><button id="undo" type="button" hidden>되돌리기</button></div>
+<ul id="items"></ul>
+<div class="empty" id="empty" hidden><div><svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="M5 2.5v5a2 2 0 0 0 4 0v-5M7 2.5v15M14.5 17.5v-6H12c0-5 1-8 2.5-9z"/></svg></div><section><h3>아직 식당이 없습니다</h3><p>자주 가는 곳을 추가하면 돌림판이 채워집니다.</p></section><button id="go" type="button">상호 입력하기</button></div>
+<p id="store"></p>
+</section>
+</main>
+<script>
+{
+const MAX=20, LEN=20, KEY='lunch-wheel-places', $=i=>document.getElementById(i), NS='http://www.w3.org/2000/svg';
+const COLORS=[['#2168b8','#fff'],['#edf6ff','#205590'],['#824ad2','#fff'],['#d2e7ff','#1a395b']];
+const ICON={x:'<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>',check:'<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10.5 4 4 8-9"/></svg>'};
+let places=[], db=null, ready=false, spinning=false, busy=false, turn=0, win=null, removed=null, drawn='';
+
+const onWheel=()=>places.slice(0,MAX);
+// 이웃한 칸(마지막 칸과 첫 칸 포함)이 같은 색이 되지 않게 한다
+const color=(i,n)=>COLORS[n>1&&n%4===1&&i===n-1?2:i%4];
+const el=(t,a)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);return e};
+const pt=(r,d)=>{const a=(d-90)*Math.PI/180;return (r*Math.cos(a)).toFixed(3)+' '+(r*Math.sin(a)).toFixed(3)};
+
+function drawWheel(){
+  const L=onWheel(), n=L.length, w=$('wheel'), key=JSON.stringify(L.map(p=>[p.id,p.name]));
+  if(key===drawn)return; drawn=key;
+  w.replaceChildren(); w.classList.remove('done'); turn=0; w.style.transform='';
+  if(!n){w.append(el('circle',{r:200,fill:'#f3f5f6'}));for(let i=0;i<MAX;i++)w.append(el('path',{d:'M0 0L'+pt(200,i*18),stroke:'#fff','stroke-width':3}));return}
+  const s=360/n;
+  L.forEach((p,i)=>{
+    const [bg,fg]=color(i,n);
+    const g=el('g',{}); w.append(g);
+    g.append(n===1?el('circle',{r:200,fill:bg}):el('path',{d:`M0 0L${pt(200,i*s)}A200 200 0 ${s>180?1:0} 1 ${pt(200,(i+1)*s)}Z`,fill:bg,stroke:'#fff','stroke-width':1.5}));
+    const t=el('text',{x:180,y:0,fill:fg,transform:`rotate(${(i+.5)*s-90})`});
+    g.append(t);
+    let size=n<=8?24:n<=13?20:17, name=p.name; t.textContent=name;
+    const fit=()=>{t.setAttribute('font-size',size);return t.getComputedTextLength()<=118};
+    while(!fit()&&size>13)size--;
+    while(!fit()&&name.length>1){name=name.slice(0,-1);t.textContent=name+'…'}
+  });
+}
+function drawList(){
+  const n=places.length, L=onWheel();
+  $('items').replaceChildren(...places.map((p,i)=>{
+    const li=document.createElement('li'),c=document.createElement('i'),s=document.createElement('span'),b=document.createElement('button');
+    if(i<MAX)[c.style.background,c.style.color]=color(i,L.length);
+    c.textContent=[...p.name][0]; c.ariaHidden='true'; s.textContent=p.name;
+    b.type='button'; b.innerHTML=ICON.x; b.title='삭제'; b.setAttribute('aria-label',p.name+' 삭제'); b.disabled=spinning||busy; b.onclick=()=>del(p);
+    if(!spinning&&win&&win.id===p.id){const m=document.createElement('small');m.innerHTML=ICON.check+'오늘의 점심';s.append(m)}
+    li.append(c,s,b); return li}));
+  $('empty').hidden=!ready||n>0; $('items').hidden=n===0;
+  $('count').textContent=n+' / '+MAX;
+  $('name').disabled=!ready||spinning||n>=MAX;
+  $('add').disabled=$('name').disabled||busy;
+  $('name').placeholder=n>=MAX?'가득 찼습니다':'상호 입력';
+  $('spin').disabled=!ready||spinning||busy||n<2;
+  $('undo').disabled=spinning||busy;
+}
+function drawResult(){
+  if(!win||spinning){$('wheel').classList.remove('done');$('wheel').querySelector('.hit')?.classList.remove('hit')}
+  const r=$('result');
+  if(spinning){r.textContent='고르는 중입니다';return}
+  if(win){const b=document.createElement('strong');b.textContent=win.name;r.replaceChildren('오늘 점심은',b);return}
+  r.textContent=!ready?'식당 목록을 불러오는 중입니다':places.length===0?'식당을 추가하면 돌림판이 채워집니다':places.length===1?'한 곳만 더 추가하면 돌릴 수 있습니다':'가운데 돌리기를 누르세요';
+}
+function render(){if(!spinning)drawWheel();drawList();drawResult()}
+const HINT='쉼표로 구분하면 여러 곳을 한 번에 추가합니다.';
+function note(t,bad,undo){$('note').textContent=t||HINT;$('panel').classList.toggle('bad',!!bad);$('undo').hidden=!undo}
+
+const saveLocal=()=>localStorage.setItem(KEY,JSON.stringify(places));
+async function put(p){
+  if(db)await db.doc('places/'+p.id).set({name:p.name,at:p.at});
+  else{const old=places;places=[...places,p].sort(order);try{saveLocal()}catch(e){places=old;throw e}}
+}
+async function drop(p){
+  if(db)await db.doc('places/'+p.id).delete();
+  else{const old=places;places=places.filter(x=>x.id!==p.id);try{saveLocal()}catch(e){places=old;throw e}}
+}
+const order=(a,b)=>a.at-b.at||(a.id<b.id?-1:1);
+async function work(f){
+  if(busy||spinning||!ready)return; busy=true; render();
+  try{await f()}catch(e){console.error(e);note('저장하지 못했습니다. 편집 권한과 연결 상태를 확인하고 다시 시도하세요.',true)}
+  busy=false; render();
+}
+$('form').onsubmit=e=>{e.preventDefault();work(async()=>{
+  const names=$('name').value.split(/[,\n]/).map(s=>s.trim().replace(/\s+/g,' ')).filter(Boolean);
+  if(!names.length)return note('상호를 입력하세요.',true);
+  const seen=new Set(places.map(p=>p.name.toLowerCase())), now=Date.now(), left=[], why=new Set(); let n=places.length, ok=0;
+  for(const name of names){
+    const k=name.toLowerCase();
+    if(seen.has(k)){why.add('이미 있는 상호는 제외했습니다.');continue}
+    if([...name].length>LEN){left.push(name);why.add('상호는 20자까지 입력할 수 있습니다.');continue}
+    if(n>=MAX){left.push(name);why.add('최대 20곳까지만 등록할 수 있습니다.');continue}
+    await put({id:crypto.randomUUID(),name,at:now+ok}); seen.add(k); n++; ok++;
+  }
+  $('name').value=left.join(', ');
+  if(ok)win=null;
+  note([ok?ok+'곳을 저장했습니다.':'',...why].filter(Boolean).join(' '),why.size>0);
+}).then(()=>$('name').focus())};
+function del(p){work(async()=>{await drop(p);removed=p;if(win&&win.id===p.id)win=null;note(`'${p.name}'을(를) 삭제했습니다.`,false,true)})}
+$('undo').onclick=()=>work(async()=>{
+  if(!removed)return;
+  if(places.length>=MAX)return note('20곳이 모두 차서 되돌릴 수 없습니다.',true);
+  if(places.some(p=>p.name===removed.name))return note('같은 상호가 이미 있습니다.',true);
+  await put(removed);note(`'${removed.name}'을(를) 되돌렸습니다.`);removed=null});
+
+// 모든 칸의 확률이 정확히 같도록 치우침을 없앤 난수
+function pick(n){const lim=Math.floor(2**32/n)*n,a=new Uint32Array(1);do crypto.getRandomValues(a);while(a[0]>=lim);return a[0]%n}
+$('spin').onclick=async()=>{
+  const L=onWheel(), n=L.length; if(spinning||busy||n<2)return;
+  const i=pick(n), s=360/n, w=$('wheel'), from=turn;
+  const stop=360-(i+.1+Math.random()*.8)*s;            // 당첨 칸이 12시 바늘 아래에 오는 각도
+  const to=from-from%360+360*6+stop;
+  spinning=true; win=null; w.classList.remove('done'); note(''); render();
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches)
+    try{await w.animate([{transform:`rotate(${from}deg)`},{transform:`rotate(${to}deg)`}],{duration:5200,easing:'cubic-bezier(.12,.7,.08,1)',fill:'forwards'}).finished.then(a=>{w.style.transform=`rotate(${to}deg)`;a.cancel()})}catch(e){}
+  turn=to%360; w.style.transform=`rotate(${turn}deg)`;
+  spinning=false; win=L[i]; render();
+  if(w.children.length===n&&win){const li=$('items').children[i],ul=$('items');ul.scrollTop=li.offsetTop-ul.offsetTop-ul.clientHeight/2+32;w.children[i].classList.add('hit');w.classList.add('done')}
+};
+
+$('go').onclick=()=>$('name').focus();
+for(let i=0;i<24;i++){const [cx,cy]=pt(192,i*15).split(' ');$('rim').append(el('circle',{cx,cy,r:3.2}))}
+note('');
+const valid=p=>p&&typeof p.name==='string'&&p.name;
+function local(){
+  try{const v=JSON.parse(localStorage.getItem(KEY)||'[]');places=Array.isArray(v)?v.filter(valid).sort(order):[]}catch(e){places=[]}
+  ready=true;$('store').textContent='목록은 이 브라우저에만 저장됩니다.';render();
+}
+async function start(d){
+  if(d&&d.draft)$('name').value=d.draft;
+  if(d&&d.win)win=d.win;
+  render();
+  const slow=setTimeout(()=>note('목록을 불러오는 데 시간이 걸리고 있습니다. 계속되면 새로고침하세요.',true),10000);
+  try{db=window.claude&&window.claude.use?await window.claude.use('db'):null}catch(e){db=null}
+  if(!db){clearTimeout(slow);note('');return local()}
+  $('store').textContent='목록은 자동 저장되며, 이 페이지를 공유받은 사람도 같은 목록을 봅니다.';
+  db.collection('places').onSnapshot(q=>{
+    clearTimeout(slow);
+    places=q.docs.map(x=>{const v=x.data();return{id:x.id,name:v.name,at:Number(v.at)||0}}).filter(valid).sort(order);
+    if(!ready){ready=true;note('')}
+    if(win&&!places.some(p=>p.id===win.id))win=null;
+    render();
+  },e=>{clearTimeout(slow);console.error(e);note('목록을 불러오지 못했습니다. 새로고침하세요.',true)});
+}
+const hot=window.claude&&window.claude.hot;
+if(hot&&hot.snapshot)hot.snapshot(()=>({draft:$('name').value,win}));
+if(hot&&hot.ready)hot.ready(start);else start(hot&&hot.data);
+if(document.fonts)document.fonts.ready.then(()=>{if(!spinning&&!win){drawn='';drawWheel()}});
+}
+</script></body></html>
