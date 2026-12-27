@@ -27,12 +27,12 @@ main{max-width:1248px;margin:auto;padding:24px;display:grid;grid-template-column
 #result{margin:0;width:min(100%,480px);min-height:104px;padding:16px 20px;border-radius:14px;display:grid;align-content:center;text-align:center;background:#fff9;backdrop-filter:blur(30px);-webkit-backdrop-filter:blur(30px);box-shadow:inset 0 1px 0 #ffffff38,0 1px 2px #1012150d,0 12px 32px #1012151f;color:var(--n900)}
 #result strong{display:block;font-size:34px;line-height:1.18;letter-spacing:-.021em;font-weight:700;overflow-wrap:anywhere}
 /* 원판 크기는 등록 개수와 무관하게 항상 같다 */
-.dish{position:relative;width:min(100%,520px);aspect-ratio:1;border-radius:50%;background:var(--n0);padding:4%;box-shadow:0 4px 8px #10121533,0 28px 60px #10121573}
+.dish{position:relative;width:min(100%,520px);aspect-ratio:1;border-radius:50%;background:var(--n0);box-shadow:0 0 40px #10121566,0 8px 24px #10121533}
 .rim{position:absolute;inset:0;width:100%;height:100%;fill:var(--accent300)}
-.disc{position:relative;width:100%;height:100%;border-radius:50%;overflow:hidden}
+.disc{position:absolute;inset:5%;border-radius:50%;overflow:hidden;background:#1a395b;box-shadow:0 0 0 3px #1a395b}
 #wheel{display:block;width:100%;height:100%}
 #wheel text{font-weight:600;letter-spacing:-.01em;dominant-baseline:central;text-anchor:end}
-#wheel g{transition:opacity .36s var(--ease)}#wheel.done g:not(.hit){opacity:.28}
+#wheel g{transition:opacity .36s var(--ease)}#wheel.done g:not(.hit){opacity:.4}
 .pin{position:absolute;left:50%;top:-6%;width:9%;transform:translateX(-50%);z-index:2;pointer-events:none;overflow:visible;filter:drop-shadow(0 2px 4px #10121566)}
 #spin{position:absolute;inset:0;margin:auto;width:25%;height:25%;border-radius:50%;border:0;background:var(--brand700);color:var(--n0);box-shadow:0 0 0 6px var(--n0),0 6px 20px 6px #10121540;font:inherit;font-weight:700;font-size:clamp(17px,2vw,24px);line-height:1.2;letter-spacing:-.014em;cursor:pointer;z-index:3}
 #spin:hover:enabled,#spin:active:enabled{opacity:1;background:var(--brand800)}
@@ -103,7 +103,7 @@ button:focus-visible{outline:2px solid var(--focus);outline-offset:4px}
 <script>
 {
 const MAX=20, LEN=20, KEY='lunch-wheel-places', $=i=>document.getElementById(i), NS='http://www.w3.org/2000/svg';
-const COLORS=[['#2168b8','#fff'],['#edf6ff','#205590'],['#824ad2','#fff'],['#d2e7ff','#1a395b']];
+const COLORS=[['#2168b8','#fff'],['#d2e7ff','#1a395b'],['#824ad2','#fff'],['#ddc6fd','#462477']];
 const ICON={x:'<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>',check:'<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10.5 4 4 8-9"/></svg>'};
 let places=[], db=null, ready=false, spinning=false, busy=false, turn=0, win=null, removed=null, drawn='';
 
@@ -212,7 +212,7 @@ $('spin').onclick=async()=>{
 };
 
 $('go').onclick=()=>$('name').focus();
-for(let i=0;i<24;i++){const [cx,cy]=pt(192,i*15).split(' ');$('rim').append(el('circle',{cx,cy,r:3.2}))}
+for(let i=0;i<24;i++){const [cx,cy]=pt(191,i*15).split(' ');$('rim').append(el('circle',{cx,cy,r:3.2}))}
 note('');
 const valid=p=>p&&typeof p.name==='string'&&p.name;
 function local(){
