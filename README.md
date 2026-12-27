@@ -5,7 +5,11 @@
 - 주소: https://roulette.jejulands.com
 - 화면: `public/index.html` 한 파일
 - 디자인: MAI Design System v1.0 토큰
-- 저장: 이 주소에서는 식당 목록이 접속한 브라우저(localStorage)에만 저장됩니다.
+- 서버: `worker/index.js`. 목록·결과는 Neon Postgres(Hyperdrive), 실시간 전달은 Durable Object `Room`
+- 권한: 보기는 누구나, 추가·삭제·돌리기는 직원 비밀번호를 넣은 사람만
 - 배포: `main`에 올리면 Cloudflare Workers Builds가 `npx wrangler deploy`를 실행합니다.
 
-로컬 실행: `npm install && npm run dev`
+## 배포 전에 한 번만 할 일
+
+1. `wrangler.jsonc`의 `HYPERDRIVE_ID`를 실제 Hyperdrive ID로 바꾼다. 테이블은 첫 접속 때 자동으로 만들어진다.
+2. Cloudflare 대시보드 roulette → 설정 → 변수 및 비밀에 비밀값 `STAFF_PIN`(6자 이상)을 넣는다. 없으면 보기만 된다.
