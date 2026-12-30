@@ -113,7 +113,7 @@ button:focus-visible{outline:2px solid var(--focus);outline-offset:4px}
 const MAX=20, OLD='lunch-wheel-places', TOKEN='roulette-staff', $=i=>document.getElementById(i), NS='http://www.w3.org/2000/svg';
 const COLORS=[['#2168b8','#fff'],['#d2e7ff','#1a395b'],['#824ad2','#fff'],['#ddc6fd','#462477']];
 const ICON={x:'<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>',check:'<svg class="i" viewBox="0 0 20 20" aria-hidden="true"><path d="m4 10.5 4 4 8-9"/></svg>'};
-let places=[], ws=null, ready=false, staff=false, spinning=false, busy=false, turn=0, win=null, removed=null, drawn='', skip=[], last=0, online=0, timer=0, wait=1000;
+let places=[], ws=null, ready=false, staff=false, spinning=false, busy=false, turn=0, win=null, removed=null, drawn='', skip=[], winAt=0, last=0, online=0, timer=0, wait=1000;
 
 const onWheel=()=>places.slice(0,MAX);
 // 이웃한 칸(마지막 칸과 첫 칸 포함)이 같은 색이 되지 않게 한다
@@ -147,7 +147,7 @@ function drawList(){
     c.textContent=[...p.name][0]; c.ariaHidden='true'; s.textContent=p.name;
     b.type='button'; b.innerHTML=ICON.x; b.title='삭제'; b.setAttribute('aria-label',p.name+' 삭제'); b.disabled=!ready||spinning||busy; b.hidden=!staff; b.onclick=()=>act({t:'del',id:p.id});
     if(!spinning&&win&&win.id===p.id){const m=document.createElement('small');m.innerHTML=ICON.check+'오늘의 점심';s.append(m)}
-    else if(!spinning&&skip.includes(p.id)){const m=document.createElement('small');m.className='rest';m.textContent='최근에 나와서 다음 추첨 제외';s.append(m)}
+    else if(!spinning&&skip.some(x=>x.id===p.id)){const m=document.createElement('small');m.className='rest';m.textContent=date(skip.find(x=>x.id===p.id).at)+'에 나옴 · 다음 추첨 제외';s.append(m)}
     li.append(c,s,b); return li}));
   $('empty').hidden=!ready||n>0; $('items').hidden=n===0;
   $('count').textContent=n+' / '+MAX;
@@ -163,7 +163,7 @@ function drawResult(){
   if(!win||spinning){$('wheel').classList.remove('done');$('wheel').querySelector('.hit')?.classList.remove('hit')}
   const r=$('result');
   if(spinning){r.textContent='고르는 중입니다';return}
-  if(win){const b=document.createElement('strong');b.textContent=win.name;r.replaceChildren('오늘 점심은',b);return}
+  if(win){const b=document.createElement('strong');b.textContent=win.name;r.replaceChildren(date(winAt)+' 오늘 점심은',b);return}
   r.textContent=!ready&&!places.length?'식당 목록을 불러오는 중입니다':places.length===0?'식당을 추가하면 돌림판이 채워집니다':places.length===1?'한 곳만 더 추가하면 돌릴 수 있습니다':staff?'가운데 돌리기를 누르세요':'누군가 돌리면 여기에서 함께 돌아갑니다';
 }
 function render(){if(!spinning)drawWheel();drawList();drawResult()}
@@ -179,6 +179,7 @@ $('form').onsubmit=e=>{e.preventDefault();const names=$('name').value.split(/[,\
 $('undo').onclick=()=>{if(removed)act({t:'undo',id:removed})};
 $('spin').onclick=()=>{if(!staff){note('직원 비밀번호를 입력하면 돌릴 수 있습니다.',true);$('pin').focus();return}act({t:'turn'})};
 
+const date=t=>new Date(t).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',weekday:'short'});
 const day=t=>new Date(t).toLocaleDateString('sv',{timeZone:'Asia/Seoul'});
 const shown=L=>L.map(p=>p.id).join();
 // 서버가 정한 칸이 12시 바늘 아래에 오도록 돌린다. 늦게 들어오면 지난 시간만큼 건너뛴 지점부터 보여 준다
@@ -192,7 +193,10 @@ function play(s){
   clearTimeout(timer);
   timer=setTimeout(()=>{settle(s);if(a)a.cancel();render();mark(s)},left);
 }
-function settle(s){turn=(360-(s.win+s.frac)*360/s.list.length)%360;spinning=false;win=s.list[s.win];$('wheel').style.transform=`rotate(${turn}deg)`}
+// 날짜(한국 시간)가 바뀌면 켜 둔 화면도 전날 결과를 지우고 돌림판을 처음 위치로 되돌린다
+function clear(){win=null;turn=0;$('wheel').style.transform=''}
+setInterval(()=>{if(win&&!spinning&&day(winAt)!==day(Date.now())){clear();render()}},15000);
+function settle(s){winAt=s.at;turn=(360-(s.win+s.frac)*360/s.list.length)%360;spinning=false;win=s.list[s.win];$('wheel').style.transform=`rotate(${turn}deg)`}
 function mark(s){
   const w=$('wheel'); if(w.querySelector('.hit')||shown(places)!==shown(s.list))return;
   const li=$('items').children[s.win],ul=$('items');ul.scrollTop=li.offsetTop-ul.offsetTop-ul.clientHeight/2+32;
@@ -202,8 +206,8 @@ function state(m){
   ready=true; online=m.online; skip=m.skip||[]; const s=m.spin;
   if(s&&s.elapsed<s.ms){if(last!==s.id||!spinning){last=s.id;play(s)}return}
   if(spinning){clearTimeout(timer);$('wheel').getAnimations().forEach(a=>a.cancel());spinning=false}
-  places=m.places; win=null; drawWheel();
-  if(s){last=s.id;if(day(s.at)===day(Date.now())){if(shown(places)===shown(s.list))settle(s);else win=s.list[s.win]}}
+  places=m.places; clear(); drawWheel();
+  if(s){last=s.id;if(day(s.at)===day(Date.now())){if(shown(places)===shown(s.list))settle(s);else{win=s.list[s.win];winAt=s.at}}}
   render(); if(win&&s)mark(s);
 }
 const on={state,

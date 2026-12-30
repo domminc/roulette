@@ -16,11 +16,12 @@ async function tokenOf(pin) {
 // 모든 칸의 확률이 정확히 같도록 치우침을 없앤 난수
 function pick(n) { const lim = Math.floor(2 ** 32 / n) * n, a = new Uint32Array(1); do crypto.getRandomValues(a); while (a[0] >= lim); return a[0] % n; }
 
-// 최근 REST번 나온 곳(최신순 상호)을 뺀다. 남는 곳이 없으면 가장 오래전에 나온 곳부터 다시 넣는다
+// 최근 REST번 나온 곳(최신순 {name, at})을 뺀다. 남는 곳이 없으면 가장 오래전에 나온 곳부터 다시 넣는다
 export function resting(places, recent) {
-  const key = p => p.name.toLowerCase(), names = recent.slice(0, REST).map(n => n.toLowerCase());
-  while (names.length && places.every(p => names.includes(key(p)))) names.pop();
-  return places.filter(p => names.includes(key(p))).map(p => p.id);
+  const key = p => p.name.toLowerCase(), last = recent.slice(0, REST);
+  const hit = p => last.find(r => r.name.toLowerCase() === key(p));
+  while (last.length && places.every(hit)) last.pop();
+  return places.filter(hit).map(p => ({ id: p.id, at: hit(p).at }));
 }
 
 export default {
@@ -55,7 +56,7 @@ export class Room extends DurableObject {
       await c.query(SCHEMA);
       const p = (await c.query('select id, name, clock_timestamp() from roulette_places where deleted_at is null order by at, id')).rows;
       const s = (await c.query('select id, at, names, win, frac, clock_timestamp() from roulette_spins order by id desc limit 1')).rows[0];
-      this.recent = (await c.query("select names->win->>'name' as name, clock_timestamp() from roulette_spins order by id desc limit $1", [REST])).rows.map(x => x.name);
+      this.recent = (await c.query("select names->win->>'name' as name, at, clock_timestamp() from roulette_spins order by id desc limit $1", [REST])).rows.map(x => ({ name: x.name, at: new Date(x.at).getTime() }));
       this.spin = s ? this.toSpin(s) : null;
       this.places = p.map(({ id, name }) => ({ id, name }));
     });
@@ -158,11 +159,11 @@ export class Room extends DurableObject {
   // 결과는 서버가 정해 같은 순간에 모두에게 보낸다. 늦게 들어온 사람은 elapsed 만큼 지난 지점부터 본다
   async turn(ws, m, no) {
     const n = this.places.length; if (n < 2) return no('두 곳 이상 등록해야 돌릴 수 있습니다.');
-    const skip = resting(this.places, this.recent), can = this.places.map((p, i) => i).filter(i => !skip.includes(this.places[i].id));
+    const skip = resting(this.places, this.recent), can = this.places.map((p, i) => i).filter(i => !skip.some(x => x.id === this.places[i].id));
     const row = await this.db(async c => (await c.query('insert into roulette_spins(names, win, frac) values($1, $2, $3) returning id, names, win, frac',
       [JSON.stringify(this.places), can[pick(can.length)], .1 + Math.random() * .8])).rows[0]);
     this.spin = this.toSpin({ ...row, at: Date.now() });
-    this.recent = [this.spin.list[this.spin.win].name, ...this.recent].slice(0, REST);
+    this.recent = [{ name: this.spin.list[this.spin.win].name, at: this.spin.at }, ...this.recent].slice(0, REST);
     this.all(this.state());
   }
 }
