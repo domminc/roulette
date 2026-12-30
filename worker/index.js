@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { Client } from 'pg';
 import SCHEMA from '../db/schema.sql';
 
-const MAX = 20, LEN = 20, SPIN_MS = 5200, MAX_CONN = 200, TRIES = 5, LOCK_MS = 10 * 60e3;
+const MAX = 20, LEN = 20, SPIN_MS = 5200, MAX_CONN = 200, TRIES = 5, LOCK_MS = 10 * 60e3, REST = 3;
 const enc = new TextEncoder();
 const same = (a, b) => { if (a.length !== b.length) return false; let d = 0; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i); return d === 0; };
 // 브라우저에는 비밀번호 대신 이 값만 남긴다. 비밀번호를 바꾸면 모두 무효가 된다
@@ -15,6 +15,13 @@ async function tokenOf(pin) {
 }
 // 모든 칸의 확률이 정확히 같도록 치우침을 없앤 난수
 function pick(n) { const lim = Math.floor(2 ** 32 / n) * n, a = new Uint32Array(1); do crypto.getRandomValues(a); while (a[0] >= lim); return a[0] % n; }
+
+// 최근 REST번 나온 곳(최신순 상호)을 뺀다. 남는 곳이 없으면 가장 오래전에 나온 곳부터 다시 넣는다
+export function resting(places, recent) {
+  const key = p => p.name.toLowerCase(), names = recent.slice(0, REST).map(n => n.toLowerCase());
+  while (names.length && places.every(p => names.includes(key(p)))) names.pop();
+  return places.filter(p => names.includes(key(p))).map(p => p.id);
+}
 
 export default {
   async fetch(req, env) {
@@ -48,6 +55,7 @@ export class Room extends DurableObject {
       await c.query(SCHEMA);
       const p = (await c.query('select id, name, clock_timestamp() from roulette_places where deleted_at is null order by at, id')).rows;
       const s = (await c.query('select id, at, names, win, frac, clock_timestamp() from roulette_spins order by id desc limit 1')).rows[0];
+      this.recent = (await c.query("select names->win->>'name' as name, clock_timestamp() from roulette_spins order by id desc limit $1", [REST])).rows.map(x => x.name);
       this.spin = s ? this.toSpin(s) : null;
       this.places = p.map(({ id, name }) => ({ id, name }));
     });
@@ -55,7 +63,7 @@ export class Room extends DurableObject {
   toSpin(s) { return { id: Number(s.id), at: new Date(s.at).getTime(), list: s.names, win: s.win, frac: s.frac }; }
   spinning() { return !!this.spin && Date.now() - this.spin.at < SPIN_MS; }
   online(skip) { return this.ctx.getWebSockets().filter(w => w !== skip && w.readyState === 1).length; }
-  state() { return { t: 'state', places: this.places, spin: this.spin && { ...this.spin, ms: SPIN_MS, elapsed: Math.max(0, Date.now() - this.spin.at) }, online: this.online() }; }
+  state() { return { t: 'state', places: this.places, skip: resting(this.places, this.recent), spin: this.spin && { ...this.spin, ms: SPIN_MS, elapsed: Math.max(0, Date.now() - this.spin.at) }, online: this.online() }; }
   send(ws, m) { try { ws.send(JSON.stringify(m)); } catch {} }
   all(m, skip) { const s = JSON.stringify(m); for (const w of this.ctx.getWebSockets()) if (w !== skip) try { w.send(s); } catch {} }
 
@@ -150,9 +158,11 @@ export class Room extends DurableObject {
   // 결과는 서버가 정해 같은 순간에 모두에게 보낸다. 늦게 들어온 사람은 elapsed 만큼 지난 지점부터 본다
   async turn(ws, m, no) {
     const n = this.places.length; if (n < 2) return no('두 곳 이상 등록해야 돌릴 수 있습니다.');
+    const skip = resting(this.places, this.recent), can = this.places.map((p, i) => i).filter(i => !skip.includes(this.places[i].id));
     const row = await this.db(async c => (await c.query('insert into roulette_spins(names, win, frac) values($1, $2, $3) returning id, names, win, frac',
-      [JSON.stringify(this.places), pick(n), .1 + Math.random() * .8])).rows[0]);
+      [JSON.stringify(this.places), can[pick(can.length)], .1 + Math.random() * .8])).rows[0]);
     this.spin = this.toSpin({ ...row, at: Date.now() });
+    this.recent = [this.spin.list[this.spin.win].name, ...this.recent].slice(0, REST);
     this.all(this.state());
   }
 }
